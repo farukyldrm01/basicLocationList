@@ -1,10 +1,3 @@
-//
-//  ViewController.swift
-//  HaritalarListesi
-//
-//  Created by Ömer Faruk Yıldırım on 31.12.2025.
-//
-
 import UIKit
 import MapKit
 import CoreLocation
@@ -20,6 +13,14 @@ class MapsViewController: UIViewController, MKMapViewDelegate, CLLocationManager
     var secilenLatitude = Double()
     var secilenLongitude = Double()
     
+    var secilenIsim = String()
+    var secilenId : UUID?
+    
+    var annotationTitle = ""
+    var annotationSubtitle = ""
+    var annotationLatitude = Double()
+    var annotationLongitude = Double()
+    
     override func viewDidLoad() {
         super.viewDidLoad()
         mapView.delegate = self
@@ -31,6 +32,112 @@ class MapsViewController: UIViewController, MKMapViewDelegate, CLLocationManager
         let gestureRecognizer = UILongPressGestureRecognizer(target: self, action: #selector(konumSec(gestureRecognizer:)))
         gestureRecognizer.minimumPressDuration = 2.0
         mapView.addGestureRecognizer(gestureRecognizer)
+        
+        if secilenIsim != "" {
+            if let uuidString = secilenId?.uuidString {
+                let  appDelegate = UIApplication.shared.delegate as! AppDelegate
+                let context = appDelegate.persistentContainer.viewContext
+            
+                let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: "Mekan")
+                fetchRequest.predicate = NSPredicate(format: "id == %@", uuidString)
+                fetchRequest.returnsObjectsAsFaults = false
+                
+                do {
+                    let sonuclar = try context.fetch(fetchRequest)
+                    
+                    if sonuclar.count > 0 {
+                        
+                        for sonuc in sonuclar as! [NSManagedObject] {
+                         
+                            if let isim = sonuc.value(forKey: "isim") as? String{
+                                annotationTitle = isim
+                                if let not = sonuc.value(forKey: "not") as? String{
+                                    annotationSubtitle = not
+                                    if let latitude = sonuc.value(forKey: "latitude") as? Double{
+                                        annotationLatitude = latitude
+                                        if let longitude = sonuc.value(forKey: "longitude") as? Double{
+                                            annotationLongitude = longitude
+                                            
+                                            let annotation = MKPointAnnotation()
+                                            annotation.title = annotationTitle
+                                            annotation.subtitle = annotationSubtitle
+                                            
+                                            let coordinate = CLLocationCoordinate2D(latitude: annotationLatitude, longitude: annotationLongitude)
+                                            annotation.coordinate = coordinate
+                                            
+                                            mapView.addAnnotation(annotation)
+                                            isimmField.text = annotationTitle
+                                            notField.text = annotationSubtitle
+                                            
+                                            locationManager.stopUpdatingLocation()
+                                            
+                                            let span = MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+                                            let region = MKCoordinateRegion(center: coordinate, span: span)
+                                            mapView.setRegion(region, animated: true)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch {
+                    print("hata!")
+                }
+                
+                
+            }
+        } else {
+        }
+    }
+    
+    func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+        if annotation is MKUserLocation {
+            return nil
+        }
+        
+            let reuseID = "pin"
+            var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseID)
+        
+            if pinView == nil {
+                pinView = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: reuseID)
+                pinView?.canShowCallout = true
+                pinView?.tintColor = .systemGreen
+                
+                let button = UIButton(type: .detailDisclosure)
+                
+                pinView?.rightCalloutAccessoryView = button
+        } else {
+            pinView?.annotation = annotation
+        }
+        
+        return pinView
+
+    }
+    
+    func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl) {
+        if secilenIsim != "" {
+            
+            let requestLocation = CLLocation(latitude: annotationLatitude, longitude: annotationLongitude)
+            
+            CLGeocoder().reverseGeocodeLocation(requestLocation) { (placemarkDizisi, hata) in
+                
+                if let placemarks = placemarkDizisi {
+                    if placemarks.count > 0 {
+                        
+                        let yeniPlaceMark = MKPlacemark(placemark: placemarks[0])
+                        let item = MKMapItem(placemark: yeniPlaceMark)
+                        item.name = self.annotationTitle
+                        
+                        let launcOptions = [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]
+                        
+                        item.openInMaps(launchOptions: launcOptions)
+                }
+                
+            }
+                
+            }
+            
+        }
     }
     
     @objc func konumSec(gestureRecognizer: UILongPressGestureRecognizer) {
@@ -51,14 +158,14 @@ class MapsViewController: UIViewController, MKMapViewDelegate, CLLocationManager
         }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        
-        let location = CLLocationCoordinate2D(latitude: locations[0].coordinate.latitude, longitude: locations[0].coordinate.longitude)
-        
-        let span = MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1)
-        let region = MKCoordinateRegion(center: location, span: span)
-        mapView.setRegion(region, animated: true)
+        if secilenIsim == "" {
+            let location = CLLocationCoordinate2D(latitude: locations[0].coordinate.latitude, longitude: locations[0].coordinate.longitude)
+            
+            let span = MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1)
+            let region = MKCoordinateRegion(center: location, span: span)
+            mapView.setRegion(region, animated: true)
+        }
     }
-    
     @IBAction func kaydetTiklandi(_ sender: Any) {
         
         let appDelegate = UIApplication.shared.delegate as! AppDelegate
@@ -78,6 +185,10 @@ class MapsViewController: UIViewController, MKMapViewDelegate, CLLocationManager
         } catch {
             print("hata")
         }
+        
+        NotificationCenter.default.post(name: NSNotification.Name("yeniMekanEklendi"), object: nil)
+        navigationController?.popViewController(animated: true)
+        
     }
+    
 }
-

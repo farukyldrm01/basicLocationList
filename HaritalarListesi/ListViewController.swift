@@ -1,10 +1,3 @@
-//
-//  ListViewController.swift
-//  HaritalarListesi
-//
-//  Created by Ömer Faruk Yıldırım on 1.01.2026.
-//
-
 import UIKit
 import CoreData
 
@@ -13,6 +6,8 @@ class ListViewController: UIViewController, UITableViewDelegate, UITableViewData
     @IBOutlet weak var tableView: UITableView!
     var isimDizisi = [String]()
     var idDizisi = [UUID]()
+    var secilenMekanIsim = String()
+    var secilenMekanId : UUID?
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -27,8 +22,10 @@ class ListViewController: UIViewController, UITableViewDelegate, UITableViewData
         veriAl()
     }
     
-    
-    func veriAl() {
+    override func viewWillAppear(_ animated: Bool) {
+        NotificationCenter.default.addObserver(self, selector: #selector(veriAl), name: NSNotification.Name("yeniMekanEklendi"), object: nil)
+    }
+    @objc func veriAl() {
         let appDelegate = UIApplication.shared.delegate as! AppDelegate
         let context = appDelegate.persistentContainer.viewContext
         
@@ -59,12 +56,10 @@ class ListViewController: UIViewController, UITableViewDelegate, UITableViewData
         } catch {
             print("Hata!")
         }
-        
-        
-    }
     
+    }
     @objc func artiyaTiklandi() {
-        
+        secilenMekanIsim = ""
         performSegue(withIdentifier: "toMapsVC", sender: nil)
         
     }
@@ -78,5 +73,17 @@ class ListViewController: UIViewController, UITableViewDelegate, UITableViewData
         cell.textLabel?.text = isimDizisi[indexPath.row]
         return cell
     }
-    
+ 
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        secilenMekanId = idDizisi[indexPath.row]
+        secilenMekanIsim = isimDizisi[indexPath.row]
+        performSegue(withIdentifier: "toMapsVC", sender: nil)
+    }
+    override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
+        if segue.identifier == "toMapsVC" {
+            let destinationVC = segue.destination as! MapsViewController
+            destinationVC.secilenIsim = secilenMekanIsim
+            destinationVC.secilenId = secilenMekanId
+        }
+    }
 }

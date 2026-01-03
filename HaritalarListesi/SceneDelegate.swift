@@ -1,10 +1,3 @@
-//
-//  SceneDelegate.swift
-//  HaritalarListesi
-//
-//  Created by Ömer Faruk Yıldırım on 31.12.2025.
-//
-
 import UIKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
